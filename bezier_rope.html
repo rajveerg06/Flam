@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Interactive Bézier Rope</title>
+  <style>
+    body { margin: 0; background: #0f0f0f; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<script>
+/* =========================
+   Canvas Setup
+========================= */
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* =========================
+   Vector Utilities
+========================= */
+function vec(x, y) {
+  return { x, y, vx: 0, vy: 0 };
+}
+
+function normalize(v) {
+  const len = Math.hypot(v.x, v.y) || 1;
+  return { x: v.x / len, y: v.y / len };
+}
+
+/* =========================
+   Control Points
+========================= */
+const P0 = vec(100, canvas.height / 2);
+const P3 = vec(canvas.width - 100, canvas.height / 2);
+
+const P1 = vec(canvas.width / 3, canvas.height / 2);
+const P2 = vec(2 * canvas.width / 3, canvas.height / 2);
+
+const target1 = { x: P1.x, y: P1.y };
+const target2 = { x: P2.x, y: P2.y };
+
+/* =========================
+   Physics Constants
+========================= */
+const SPRING = 0.02;
+const DAMPING = 0.85;
+
+/* =========================
+   Mouse Input
+========================= */
+window.addEventListener("mousemove", e => {
+  target1.x = e.clientX - 100;
+  target1.y = e.clientY;
+
+  target2.x = e.clientX + 100;
+  target2.y = e.clientY;
+});
+
+/* =========================
+   Physics Update
+========================= */
+function applySpring(p, target) {
+  const ax = -SPRING * (p.x - target.x) - DAMPING * p.vx;
+  const ay = -SPRING * (p.y - target.y) - DAMPING * p.vy;
+
+  p.vx += ax;
+  p.vy += ay;
+
+  p.x += p.vx;
+  p.y += p.vy;
+}
+
+/* =========================
+   Bézier Math
+========================= */
+function bezierPoint(t) {
+  const u = 1 - t;
+  return {
+    x:
+      u*u*u*P0.x +
+      3*u*u*t*P1.x +
+      3*u*t*t*P2.x +
+      t*t*t*P3.x,
+    y:
+      u*u*u*P0.y +
+      3*u*u*t*P1.y +
+      3*u*t*t*P2.y +
+      t*t*t*P3.y
+  };
+}
+
+function bezierTangent(t) {
+  const u = 1 - t;
+  return {
+    x:
+      3*u*u*(P1.x - P0.x) +
+      6*u*t*(P2.x - P1.x) +
+      3*t*t*(P3.x - P2.x),
+    y:
+      3*u*u*(P1.y - P0.y) +
+      6*u*t*(P2.y - P1.y) +
+      3*t*t*(P3.y - P2.y)
+  };
+}
+
+/* =========================
+   Rendering
+========================= */
+function drawPoint(p, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  /* Curve */
+  ctx.strokeStyle = "#00ffcc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+
+  for (let t = 0; t <= 1; t += 0.01) {
+    const p = bezierPoint(t);
+    if (t === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  /* Tangents */
+  ctx.strokeStyle = "#ffcc00";
+  ctx.lineWidth = 1;
+
+  for (let t = 0; t <= 1; t += 0.1) {
+    const p = bezierPoint(t);
+    const tan = normalize(bezierTangent(t));
+
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + tan.x * 30, p.y + tan.y * 30);
+    ctx.stroke();
+  }
+
+  /* Control Points */
+  drawPoint(P0, "#ff5555");
+  drawPoint(P1, "#ffffff");
+  drawPoint(P2, "#ffffff");
+  drawPoint(P3, "#ff5555");
+}
+
+/* =========================
+   Animation Loop
+========================= */
+function animate() {
+  applySpring(P1, target1);
+  applySpring(P2, target2);
+
+  draw();
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+
+</body>
+</html>
